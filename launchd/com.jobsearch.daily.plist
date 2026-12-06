@@ -9,10 +9,12 @@
   <array>
     <string>/bin/bash</string>
     <string>-c</string>
-    <string>cd "__REPO__" &amp;&amp; mkdir -p data/logs &amp;&amp; /usr/bin/make daily &gt;&gt; "data/logs/daily-$(date +%F).log" 2&gt;&amp;1</string>
+    <string>[ "$(date +%u)" -lt 6 ] &amp;&amp; cd "__REPO__" &amp;&amp; mkdir -p data/logs &amp;&amp; /usr/bin/make daily &gt;&gt; "data/logs/daily-$(date +%F).log" 2&gt;&amp;1</string>
   </array>
   <!-- Every day at 09:00 (US afternoon + early Europe postings) and 18:00
-       (European day + US morning). If the Mac is asleep then, launchd runs it on wake. -->
+       (European day + US morning). If the Mac is asleep then, launchd runs it on wake.
+       The date check above skips Saturdays and Sundays (date +%u: 6, 7), including a
+       Friday run delayed to Saturday by sleep; Monday's run picks up the weekend's jobs. -->
   <key>StartCalendarInterval</key>
   <array>
     <dict>
