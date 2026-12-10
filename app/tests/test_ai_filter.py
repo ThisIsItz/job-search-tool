@@ -14,13 +14,13 @@ from google.genai._gaos.types.decisions.scoreanswer import ScoreAnswer
 from app import ai_filter
 
 PREFS = ai_filter.Preferences(
-    work_regions=["Spain", "the United Kingdom", "any other EU country"],
-    spoken_languages=["English", "Spanish"],
+    work_regions=["Canada", "the United States"],
+    spoken_languages=["English", "French"],
     role_types_any_seniority=frozenset({"frontend", "fullstack"}),
     role_types_junior_only=frozenset({"mobile", "design"}),
     rejected_seniorities=frozenset({"manager"}),
-    relocation_city="Bangkok, Thailand",
-    relocation_country="Thailand",
+    relocation_city="Lisbon, Portugal",
+    relocation_country="Portugal",
 )
 from app import dedup
 
@@ -62,14 +62,14 @@ def test_good_remote_frontend_job_passes():
 @pytest.mark.parametrize("overrides, expected", [
     ({"work_mode": _choice("hybrid")}, "not remote (hybrid)"),
     ({"work_mode": _choice("onsite")}, "not remote (onsite)"),
-    ({"hireable": _noul(0.1)}, "not hireable from Spain, the United Kingdom, any other EU country, nor in Bangkok, Thailand"),
+    ({"hireable": _noul(0.1)}, "not hireable from Canada, the United States, nor in Lisbon, Portugal"),
     ({"work_mode": _choice("onsite"), "in_relocation_city": _noul(0.4)}, "not remote (onsite)"),
     ({"role_type": _choice("backend")}, "role type (backend, senior)"),
     ({"role_type": _choice("mobile")}, "role type (mobile, senior)"),
     ({"role_type": _choice("design")}, "role type (design, senior)"),
     ({"seniority": _choice("manager")}, "seniority (manager)"),
     ({"stack_fit": {"score": 0.8, "confidence": 0.9}}, "stack fit (0.8/4)"),
-    ({"other_language_required": _noul(0.9)}, "requires a language other than English/Spanish"),
+    ({"other_language_required": _noul(0.9)}, "requires a language other than English/French"),
 ])
 def test_rejections(overrides, expected):
     assert ai_filter.rejection_reason(_answers(**overrides), PREFS) == expected
@@ -88,25 +88,25 @@ def test_design_role_skips_stack_fit():
 
 
 @pytest.mark.parametrize("work_mode", ["hybrid", "onsite"])
-def test_non_remote_in_bangkok_passes(work_mode):
+def test_non_remote_in_relocation_city_passes(work_mode):
     answers = _answers(work_mode=_choice(work_mode), in_relocation_city=_noul(0.95))
     assert ai_filter.rejection_reason(answers, PREFS) is None
 
 
-def test_bangkok_role_still_needs_the_right_role_type():
+def test_relocation_city_role_still_needs_the_right_role_type():
     answers = _answers(work_mode=_choice("onsite"), in_relocation_city=_noul(0.95),
                        role_type=_choice("backend"))
     assert ai_filter.rejection_reason(answers, PREFS) == "role type (backend, senior)"
 
 
-def test_questions_only_allow_relocating_to_bangkok():
+def test_questions_only_allow_relocating_to_the_relocation_city():
     questions = ai_filter.build_questions(["React"], PREFS)
-    assert "Bangkok, Thailand" in questions["hireable"]["instructions"]
+    assert "Lisbon, Portugal" in questions["hireable"]["instructions"]
     assert "other cities in the same country" in questions["hireable"]["instructions"]
     assert "independent contractor" in questions["hireable"]["instructions"]
-    assert "Bangkok, Thailand" in questions["in_relocation_city"]["instructions"]
-    assert "Thailand with no specific city named" in questions["in_relocation_city"]["instructions"]
-    assert "Thailand with no specific city named" in questions["hireable"]["instructions"]
+    assert "Lisbon, Portugal" in questions["in_relocation_city"]["instructions"]
+    assert "Portugal with no specific city named" in questions["in_relocation_city"]["instructions"]
+    assert "Portugal with no specific city named" in questions["hireable"]["instructions"]
 
 
 def test_unsure_work_mode_keeps_the_job():

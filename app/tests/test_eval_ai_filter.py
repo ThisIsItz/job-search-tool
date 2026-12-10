@@ -19,7 +19,7 @@ def _job(url: str, reason: str | None, margin: float) -> dict:
 
 def test_margin_of_a_rejection_is_its_own_rule():
     answers = _answers(hireable=_noul(0.25), stack_fit={"score": 3.9, "confidence": 0.9})
-    assert eval_ai_filter.decision_margin(answers, "not hireable from Spain") == pytest.approx(0.05)
+    assert eval_ai_filter.decision_margin(answers, "not hireable from Canada") == pytest.approx(0.05)
 
 
 def test_margin_of_a_pass_is_its_closest_threshold():
@@ -30,7 +30,7 @@ def test_margin_of_a_pass_is_its_closest_threshold():
 def test_sample_is_half_passes_with_rejections_spread_over_rules():
     jobs = ([_job(f"pass-{i}", None, i / 100) for i in range(80)]
             + [_job(f"remote-{i}", "not remote (hybrid)", i / 100) for i in range(60)]
-            + [_job(f"hire-{i}", "not hireable from Spain", i / 100) for i in range(60)]
+            + [_job(f"hire-{i}", "not hireable from Canada", i / 100) for i in range(60)]
             + [_job("lang-0", "requires a language other than English", 0.2)])
 
     sample = eval_ai_filter.pick_sample(jobs, size=20, rng=random.Random(1))
