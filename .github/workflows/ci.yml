@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
 
+# Tests only read the code; no job needs to write to the repo.
+permissions:
+  contents: read
+
 jobs:
   python:
     name: Python tests
