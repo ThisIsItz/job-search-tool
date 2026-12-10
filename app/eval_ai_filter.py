@@ -1,18 +1,9 @@
-"""Measures ai_filter.py against your own judgment, on a sample of jobs you
-labeled by hand. Catches what unit tests can't: rules that run as coded but
-keep jobs you don't want (or drop ones you do) on real postings.
-
-The label sheet lives in data/ (gitignored): it holds real jobs and your
-preferences. It doesn't show the filter's verdict, so you label blind; the
-verdict is recomputed every time you compare.
+"""Measures ai_filter.py against a sample of jobs you labeled by hand.
 
 Usage:
     python -m app.eval_ai_filter sample  # write the sheet; fill should_pass with y/n
     python -m app.eval_ai_filter replay  # free: current rules on the stored answers
-    python -m app.eval_ai_filter live    # uses Gemini quota: asks again, for new questions or model
-
-Replay after changing a threshold or rule in ai_filter.py; live after
-changing the questions or the model. Neither writes to the database.
+    python -m app.eval_ai_filter live    # uses Gemini quota: asks the model again
 """
 import argparse
 import csv
@@ -35,8 +26,7 @@ SAMPLE_SIZE = 100
 SAMPLE_SEED = 42
 STACK_FIT_MAX = len(ai_filter.STACK_FIT_LEVELS) - 1
 
-# How far each rule's input is from its threshold, on a 0-1 scale. Keys are
-# the start of the rejection reason that rule writes.
+# Keyed by the start of the rejection reason each rule writes.
 RULE_MARGINS = {
     "not remote": lambda a: abs(ai_filter.non_remote_mode(a["work_mode"])[1] - ai_filter.MIN_CONFIDENCE_TO_REJECT),
     "not hireable": lambda a: abs(a["hireable"]["noul"] - ai_filter.MAX_HIREABLE_PROBABILITY_TO_REJECT),
@@ -46,8 +36,7 @@ RULE_MARGINS = {
     "requires a language": lambda a: abs(a["other_language_required"]["noul"]
                                          - ai_filter.MIN_LANGUAGE_PROBABILITY_TO_REJECT),
 }
-# Role type and seniority only come close to rejecting some jobs, so a pass is
-# measured against the rules every job goes through.
+# Role type and seniority only threaten some jobs, so a pass isn't measured against them.
 RULES_EVERY_JOB_FACES = ("not remote", "not hireable", "stack fit", "requires a language")
 PASS = "pass"
 
@@ -63,7 +52,6 @@ def decision_margin(answers: dict, reason: str | None) -> float:
 
 
 def _allocate(capacity: dict[str, int], total: int) -> dict[str, int]:
-    """Spreads total as evenly as capacity allows, one per part per round."""
     quota = dict.fromkeys(capacity, 0)
     while total > 0 and any(quota[part] < capacity[part] for part in capacity):
         for part in capacity:
@@ -74,7 +62,6 @@ def _allocate(capacity: dict[str, int], total: int) -> dict[str, int]:
 
 
 def _pick_part(jobs: list[dict], count: int, rng: random.Random) -> list[dict]:
-    """Half the jobs closest to flipping, half at random from the rest."""
     by_margin = sorted(jobs, key=lambda job: job["margin"])
     borderline_count = math.ceil(count / 2)
     rest = by_margin[borderline_count:]
@@ -82,8 +69,6 @@ def _pick_part(jobs: list[dict], count: int, rng: random.Random) -> list[dict]:
 
 
 def pick_sample(jobs: list[dict], size: int, rng: random.Random) -> list[dict]:
-    """Half passes, half rejections spread over the rules that rejected
-    them. Each job needs `reason` (None for a pass) and `margin`."""
     parts: dict[str, list[dict]] = {}
     for job in jobs:
         parts.setdefault(rule_of(job["reason"]) if job["reason"] else PASS, []).append(job)
@@ -109,7 +94,6 @@ def write_label_sheet(path: str, jobs: list[dict]) -> None:
 
 
 def load_labels(path: str) -> dict[str, bool]:
-    """url -> should it pass. Rows left blank aren't labeled yet."""
     labels = {}
     with open(path, newline="") as f:
         for line, row in enumerate(csv.DictReader(f), start=2):
@@ -130,7 +114,6 @@ class Comparison:
 
 
 def compare(labels: dict[str, bool], verdicts: dict[str, str | None]) -> Comparison:
-    """verdicts: url -> rejection reason, None for a pass."""
     result = Comparison()
     for url, should_pass in labels.items():
         reason = verdicts[url]

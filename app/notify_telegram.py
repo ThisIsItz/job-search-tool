@@ -118,8 +118,7 @@ def group_queue(queue: list[dict]) -> list[list[dict]]:
 
 
 def is_posted_today(posted_at: str | None, now: datetime) -> bool:
-    """Date-only values (LinkedIn, Indeed) are taken as is; timestamps are
-    moved to now's timezone first. An unknown date is not today."""
+    # LinkedIn and Indeed give a date only; timestamps are compared in now's timezone.
     if not posted_at:
         return False
     try:

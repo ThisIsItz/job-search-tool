@@ -327,8 +327,6 @@ def mark_notified(conn, urls: list[str]) -> None:
 
 
 def get_screened_jobs(conn) -> list[dict]:
-    """Every job ai_filter.py has screened, with its stored answers — the
-    input for eval_ai_filter.py."""
     cur = conn.execute(
         "SELECT jd.url, jd.company, jd.title, jd.location, jd.posted_at, jd.description, af.answers "
         "FROM job_details jd JOIN ai_filter af ON jd.url = af.url ORDER BY jd.url"

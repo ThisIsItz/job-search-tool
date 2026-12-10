@@ -213,8 +213,7 @@ def _is_confident(answer: dict) -> bool:
 
 
 def non_remote_mode(work_mode: dict) -> tuple[str, float]:
-    """The likelier non-remote mode and the total probability of not being
-    remote: a hybrid/onsite split can leave no single choice confident."""
+    # Summed because a hybrid/onsite split can leave no single choice confident.
     non_remote = {mode: work_mode["probabilities"].get(mode, 0.0) for mode in ("hybrid", "onsite")}
     return max(non_remote, key=non_remote.get), sum(non_remote.values())
 
