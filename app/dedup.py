@@ -299,7 +299,7 @@ def get_notification_queue(conn, max_pending_days: int) -> list[dict]:
     stay on the web board)."""
     cur = conn.execute(
         "SELECT jd.url, jd.company, jd.title, jd.location, jd.source, jd.apply_url, "
-        "       jd.salary_min, jd.salary_max, jd.salary_currency, "
+        "       jd.salary_min, jd.salary_max, jd.salary_currency, jd.posted_at, "
         "       json_extract(af.answers, '$.stack_fit.score') AS stack_fit, "
         "       json_extract(af.answers, '$.work_mode.choice'), "
         "       json_extract(af.answers, '$.seniority.choice'), "
@@ -317,7 +317,7 @@ def get_notification_queue(conn, max_pending_days: int) -> list[dict]:
         (f"-{max_pending_days} days",),
     )
     keys = ["url", "company", "title", "location", "source", "apply_url", "salary_min", "salary_max",
-            "salary_currency", "stack_fit", "work_mode", "seniority", "role_type", "is_new",
+            "salary_currency", "posted_at", "stack_fit", "work_mode", "seniority", "role_type", "is_new",
             "group_id", "group_already_sent"]
     return [dict(zip(keys, row)) for row in cur.fetchall()]
 

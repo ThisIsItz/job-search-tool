@@ -1,5 +1,6 @@
 """Tests for notify_telegram.py — no real Telegram calls."""
 import json
+from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
 import pytest
@@ -68,8 +69,9 @@ def test_buttons_add_apply_only_for_a_distinct_direct_link():
     assert [b["text"] for b in same_link["inline_keyboard"][0]] == ["View job"]
 
 
-def _save_screened(conn, url: str, stack_fit: float = 3.0, passed: bool = True) -> None:
-    dedup.save_details(conn, {**JOB, "url": url}, passed_filters=True)
+def _save_screened(conn, url: str, stack_fit: float = 3.0, passed: bool = True,
+                   posted_at: str | None = None) -> None:
+    dedup.save_details(conn, {**JOB, "url": url, "posted_at": posted_at}, passed_filters=True)
     dedup.save_ai_filter(conn, url, None if passed else "role type (backend, senior)",
                          json.dumps({"stack_fit": {"score": stack_fit}}), "gemini-decision-1")
 
@@ -92,6 +94,33 @@ def test_one_message_per_job_best_fit_first_only_first_one_rings(tmp_path):
         with patch("app.notify_telegram.send_message") as mock_send:
             assert notify_telegram.send_new_matches(conn, "token", "chat") == 0
         mock_send.assert_not_called()
+
+
+def test_jobs_posted_today_go_first(tmp_path):
+    today = datetime.now().astimezone().isoformat()
+    with dedup.connect(str(tmp_path / "test.sqlite3")) as conn:
+        _save_screened(conn, "https://example.com/old-best", stack_fit=3.9, posted_at="2026-01-01")
+        _save_screened(conn, "https://example.com/today-ok", stack_fit=2.0, posted_at=today)
+        _save_screened(conn, "https://example.com/unknown-date", stack_fit=3.5)
+
+        with patch("app.notify_telegram.send_message") as mock_send:
+            notify_telegram.send_new_matches(conn, "token", "chat")
+        assert _sent_urls(mock_send) == ["https://example.com/today-ok", "https://example.com/old-best",
+                                         "https://example.com/unknown-date"]
+
+
+@pytest.mark.parametrize("posted_at, expected", [
+    ("2026-12-10", True),                    # LinkedIn/Indeed: date only
+    ("2026-12-10T09:30:00+01:00", True),
+    ("2026-12-09T23:30:00Z", True),          # already Dec 10 in Madrid (UTC+1)
+    ("2026-12-09T22:30:00Z", False),
+    ("2026-12-09", False),
+    (None, False),
+    ("not a date", False),
+])
+def test_is_posted_today_uses_the_local_calendar_day(posted_at, expected):
+    madrid = timezone(timedelta(hours=1))
+    assert notify_telegram.is_posted_today(posted_at, datetime(2026, 12, 10, 12, tzinfo=madrid)) is expected
 
 
 def test_overflow_waits_and_fills_free_slots_after_new_jobs(tmp_path):
