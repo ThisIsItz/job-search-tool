@@ -4,7 +4,7 @@ import {collapseDuplicateGroups, OtherLocation} from "@/lib/duplicates";
 
 // Points at the SAME sqlite file the Python pipeline (dedup.py) writes to
 // — this app is a read/write viewer on top of it, not a separate data
-// store. Override with DB_PATH if your job_search_pipeline checkout lives
+// store. Override with DB_PATH if your job-search-tool checkout lives
 // somewhere other than the parent of this web/ folder.
 const DB_PATH = process.env.DB_PATH || path.join(process.cwd(), "..", "data", "seen_jobs.sqlite3");
 

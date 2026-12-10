@@ -1,6 +1,6 @@
 # AI-Powered Job Search Automation
 
-[![CI](https://github.com/ThisIsItz/job_search_tool/actions/workflows/ci.yml/badge.svg)](https://github.com/ThisIsItz/job_search_tool/actions/workflows/ci.yml)
+[![CI](https://github.com/ThisIsItz/job-search-tool/actions/workflows/ci.yml/badge.svg)](https://github.com/ThisIsItz/job-search-tool/actions/workflows/ci.yml)
 
 A personal pipeline that finds the jobs worth applying to, so I don't have
 to scroll job boards. It pulls postings from company ATS APIs, job
