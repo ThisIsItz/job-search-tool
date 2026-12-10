@@ -212,15 +212,22 @@ def _is_confident(answer: dict) -> bool:
     return answer["confidence"] >= MIN_CONFIDENCE_TO_REJECT
 
 
+def non_remote_mode(work_mode: dict) -> tuple[str, float]:
+    """The likelier non-remote mode and the total probability of not being
+    remote: a hybrid/onsite split can leave no single choice confident."""
+    non_remote = {mode: work_mode["probabilities"].get(mode, 0.0) for mode in ("hybrid", "onsite")}
+    return max(non_remote, key=non_remote.get), sum(non_remote.values())
+
+
 def rejection_reason(answers: dict, prefs: Preferences) -> str | None:
     """None means the job passes. Answers are plain dicts, as returned by
     the API (choice/probabilities/score/noul/confidence)."""
-    work_mode = answers["work_mode"]
     relocation_answer = answers.get("in_relocation_city")
     is_in_relocation_city = (relocation_answer is not None
                              and relocation_answer["noul"] >= MIN_RELOCATION_CITY_PROBABILITY_TO_KEEP)
-    if work_mode["choice"] != "remote" and _is_confident(work_mode) and not is_in_relocation_city:
-        return f"not remote ({work_mode['choice']})"
+    mode, non_remote_probability = non_remote_mode(answers["work_mode"])
+    if non_remote_probability >= MIN_CONFIDENCE_TO_REJECT and not is_in_relocation_city:
+        return f"not remote ({mode})"
 
     if answers["hireable"]["noul"] <= MAX_HIREABLE_PROBABILITY_TO_REJECT:
         relocation = f", nor in {prefs.relocation_city}" if prefs.relocation_city else ""

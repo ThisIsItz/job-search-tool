@@ -113,6 +113,18 @@ def test_unsure_work_mode_keeps_the_job():
     assert ai_filter.rejection_reason(_answers(work_mode=_choice("hybrid", confidence=0.4)), PREFS) is None
 
 
+def test_likely_non_remote_split_between_hybrid_and_onsite_is_rejected():
+    work_mode = {"choice": "hybrid", "confidence": 0.43, "type": "choice",
+                 "probabilities": {"hybrid": 0.43, "onsite": 0.22, "remote": 0.35}}
+    assert ai_filter.rejection_reason(_answers(work_mode=work_mode), PREFS) == "not remote (hybrid)"
+
+
+def test_likely_non_remote_rejected_even_when_remote_is_the_top_choice():
+    work_mode = {"choice": "remote", "confidence": 0.38, "type": "choice",
+                 "probabilities": {"remote": 0.38, "onsite": 0.34, "hybrid": 0.28}}
+    assert ai_filter.rejection_reason(_answers(work_mode=work_mode), PREFS) == "not remote (onsite)"
+
+
 def test_stack_comes_only_from_core_stack():
     profile = {"identity": {"name": "Private"}, "core_stack": {"a": ["React"], "b": ["Go", "Node.js"]}}
     assert ai_filter.load_stack(profile) == ["React", "Go", "Node.js"]
