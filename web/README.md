@@ -1,6 +1,6 @@
 # Job Search Board (Next.js)
 
-A local web UI over `job_search_pipeline`'s SQLite store (`../data/seen_jobs.sqlite3`).
+A local web UI over `job-search-tool`'s SQLite store (`../data/seen_jobs.sqlite3`).
 Reads and writes the database directly — no export/import step, no separate JSON file
 to keep in sync. This is now the recommended way to browse jobs and track your own
 `applied / interview / rejected / skipped / silence` status with notes.
@@ -14,12 +14,12 @@ npm run dev
 ```
 
 Then open http://localhost:3000. It reads `../data/seen_jobs.sqlite3` relative to the
-`web/` folder — i.e. it expects `job_search_pipeline/data/seen_jobs.sqlite3` to exist,
+`web/` folder — i.e. it expects `job-search-tool/data/seen_jobs.sqlite3` to exist,
 which means you should run the Python pipeline (`main.py`, then `ai_evaluate.py`) at
 least once first. If the file doesn't exist yet, the app still starts and creates the
 tables it needs, you'll just see an empty board.
 
-If your `job_search_pipeline` checkout lives somewhere other than the parent of `web/`,
+If your `job-search-tool` checkout lives somewhere other than the parent of `web/`,
 point at the database explicitly:
 
 ```bash

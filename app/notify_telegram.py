@@ -3,8 +3,9 @@ its details and buttons to open the posting (and the employer's apply page,
 when known).
 
 "Matching" = passed filters.py AND ai_filter.py. Each run sends at most
-MAX_JOBS_PER_RUN: jobs found since the last run first, then older unsent
-ones to fill the remaining slots, each group best stack fit first. Unsent
+MAX_JOBS_PER_RUN: jobs posted today first, then jobs found since the last
+run, then older unsent ones to fill the remaining slots, each group best
+stack fit first. Unsent
 jobs expire after MAX_PENDING_DAYS (they stay on the web board). Only the
 first message of a run makes a sound. Runs at the end of `make daily`.
 
@@ -24,6 +25,7 @@ import html
 import os
 import sys
 import time
+from datetime import datetime
 
 import httpx
 from dotenv import load_dotenv
@@ -115,6 +117,26 @@ def group_queue(queue: list[dict]) -> list[list[dict]]:
     return list(groups.values())
 
 
+def is_posted_today(posted_at: str | None, now: datetime) -> bool:
+    """Date-only values (LinkedIn, Indeed) are taken as is; timestamps are
+    moved to now's timezone first. An unknown date is not today."""
+    if not posted_at:
+        return False
+    try:
+        posted = datetime.fromisoformat(posted_at)
+    except ValueError:
+        return False
+    if posted.tzinfo is not None:
+        posted = posted.astimezone(now.tzinfo)
+    return posted.date() == now.date()
+
+
+def prioritize_posted_today(queue: list[dict]) -> list[dict]:
+    now = datetime.now().astimezone()
+    # sorted() is stable, so each part keeps the queue's own order.
+    return sorted(queue, key=lambda job: not is_posted_today(job["posted_at"], now))
+
+
 def build_buttons(job: dict) -> dict:
     buttons = [{"text": "View job", "url": job["url"]}]
     if job.get("apply_url") and job["apply_url"] != job["url"]:
@@ -171,7 +193,7 @@ def send_new_matches(conn, token: str, chat_id: str) -> int:
     message goes through, so a failure mid-run doesn't resend the ones
     already delivered. A new country version of a job you already got is
     marked sent without a message."""
-    groups = group_queue(dedup.get_notification_queue(conn, MAX_PENDING_DAYS))
+    groups = group_queue(prioritize_posted_today(dedup.get_notification_queue(conn, MAX_PENDING_DAYS)))
     for group in groups:
         if group[0]["group_already_sent"]:
             _mark_group_sent(conn, group)

@@ -10,10 +10,10 @@ def _job(url: str, **overrides) -> dict:
 
 def test_same_posting_in_several_countries_is_one_group():
     groups = duplicates.assign_groups([
-        _job("https://e.co/spain"), _job("https://e.co/greece", company="ELASTIC"),
+        _job("https://e.co/canada"), _job("https://e.co/greece", company="ELASTIC"),
         _job("https://e.co/portugal", title="Senior Full-Stack Developer"),
     ])
-    assert set(groups.values()) == {"https://e.co/spain"}
+    assert set(groups.values()) == {"https://e.co/canada"}
 
 
 def test_same_title_with_a_different_description_stays_separate():
@@ -26,7 +26,7 @@ def test_same_title_with_a_different_description_stays_separate():
 
 
 def test_nearly_identical_descriptions_are_grouped():
-    tweaked = DESCRIPTION.replace("global team", "team in Spain")
+    tweaked = DESCRIPTION.replace("global team", "team in Canada")
     groups = duplicates.assign_groups([_job("https://e.co/a"), _job("https://e.co/b", description=tweaked)])
     assert groups["https://e.co/b"] == "https://e.co/a"
 

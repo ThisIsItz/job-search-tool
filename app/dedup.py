@@ -299,7 +299,7 @@ def get_notification_queue(conn, max_pending_days: int) -> list[dict]:
     stay on the web board)."""
     cur = conn.execute(
         "SELECT jd.url, jd.company, jd.title, jd.location, jd.source, jd.apply_url, "
-        "       jd.salary_min, jd.salary_max, jd.salary_currency, "
+        "       jd.salary_min, jd.salary_max, jd.salary_currency, jd.posted_at, "
         "       json_extract(af.answers, '$.stack_fit.score') AS stack_fit, "
         "       json_extract(af.answers, '$.work_mode.choice'), "
         "       json_extract(af.answers, '$.seniority.choice'), "
@@ -317,13 +317,24 @@ def get_notification_queue(conn, max_pending_days: int) -> list[dict]:
         (f"-{max_pending_days} days",),
     )
     keys = ["url", "company", "title", "location", "source", "apply_url", "salary_min", "salary_max",
-            "salary_currency", "stack_fit", "work_mode", "seniority", "role_type", "is_new",
+            "salary_currency", "posted_at", "stack_fit", "work_mode", "seniority", "role_type", "is_new",
             "group_id", "group_already_sent"]
     return [dict(zip(keys, row)) for row in cur.fetchall()]
 
 
 def mark_notified(conn, urls: list[str]) -> None:
     conn.executemany("INSERT OR IGNORE INTO notified_jobs (url) VALUES (?)", [(url,) for url in urls])
+
+
+def get_screened_jobs(conn) -> list[dict]:
+    """Every job ai_filter.py has screened, with its stored answers — the
+    input for eval_ai_filter.py."""
+    cur = conn.execute(
+        "SELECT jd.url, jd.company, jd.title, jd.location, jd.posted_at, jd.description, af.answers "
+        "FROM job_details jd JOIN ai_filter af ON jd.url = af.url ORDER BY jd.url"
+    )
+    keys = ["url", "company", "title", "location", "posted_at", "description", "answers"]
+    return [dict(zip(keys, row)) for row in cur.fetchall()]
 
 
 def get_ai_filter_passes(conn) -> list[dict]:

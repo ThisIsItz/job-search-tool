@@ -86,7 +86,7 @@ daily:
 
 DAILY_PLIST := $(HOME)/Library/LaunchAgents/com.jobsearch.daily.plist
 
-# Schedules `make daily` every day at 09:00 and 18:00 (edit launchd/com.jobsearch.daily.plist to change it).
+# Schedules `make daily` at 09:00 and 18:00 on weekdays (edit launchd/com.jobsearch.daily.plist to change it).
 install-daily:
 	sed 's|__REPO__|$(CURDIR)|' launchd/com.jobsearch.daily.plist > "$(DAILY_PLIST)"
 	launchctl bootout gui/$$(id -u)/com.jobsearch.daily 2>/dev/null || true

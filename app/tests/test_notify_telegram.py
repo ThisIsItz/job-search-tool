@@ -1,5 +1,6 @@
 """Tests for notify_telegram.py — no real Telegram calls."""
 import json
+from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
 import pytest
@@ -9,7 +10,7 @@ from app import notify_telegram
 
 JOB = {
     "url": "https://example.com/jobs/1", "company": "Acme & Co", "title": "Senior <Frontend> Engineer",
-    "location": "Remote - Spain", "source": "linkedin", "stack_fit": 3.46,
+    "location": "Remote - Canada", "source": "linkedin", "stack_fit": 3.46,
     "salary_min": 60000.0, "salary_max": 80000.0, "salary_currency": "EUR",
     "work_mode": "remote", "seniority": "staff_plus", "role_type": "frontend", "apply_url": None,
 }
@@ -26,7 +27,7 @@ def test_format_job_escapes_html_and_shows_details():
     assert text.splitlines() == [
         "<b>Senior &lt;Frontend&gt; Engineer</b>",
         "🏢 Acme &amp; Co",
-        "📍 Remote - Spain",  # work mode already in the location, not repeated
+        "📍 Remote - Canada",  # work mode already in the location, not repeated
         "🎯 ●●●○ 3.5",
         "💰 €60K–80K",
         "🧩 Staff plus · Frontend · via LinkedIn",
@@ -34,8 +35,8 @@ def test_format_job_escapes_html_and_shows_details():
 
 
 def test_format_job_adds_work_mode_missing_from_location():
-    text = notify_telegram.format_job({**JOB, "work_mode": "hybrid", "location": "Bangkok, Thailand"})
-    assert "📍 Hybrid · Bangkok, Thailand" in text.splitlines()
+    text = notify_telegram.format_job({**JOB, "work_mode": "hybrid", "location": "Lisbon, Portugal"})
+    assert "📍 Hybrid · Lisbon, Portugal" in text.splitlines()
 
 
 def test_format_job_skips_missing_details():
@@ -68,8 +69,9 @@ def test_buttons_add_apply_only_for_a_distinct_direct_link():
     assert [b["text"] for b in same_link["inline_keyboard"][0]] == ["View job"]
 
 
-def _save_screened(conn, url: str, stack_fit: float = 3.0, passed: bool = True) -> None:
-    dedup.save_details(conn, {**JOB, "url": url}, passed_filters=True)
+def _save_screened(conn, url: str, stack_fit: float = 3.0, passed: bool = True,
+                   posted_at: str | None = None) -> None:
+    dedup.save_details(conn, {**JOB, "url": url, "posted_at": posted_at}, passed_filters=True)
     dedup.save_ai_filter(conn, url, None if passed else "role type (backend, senior)",
                          json.dumps({"stack_fit": {"score": stack_fit}}), "gemini-decision-1")
 
@@ -92,6 +94,33 @@ def test_one_message_per_job_best_fit_first_only_first_one_rings(tmp_path):
         with patch("app.notify_telegram.send_message") as mock_send:
             assert notify_telegram.send_new_matches(conn, "token", "chat") == 0
         mock_send.assert_not_called()
+
+
+def test_jobs_posted_today_go_first(tmp_path):
+    today = datetime.now().astimezone().isoformat()
+    with dedup.connect(str(tmp_path / "test.sqlite3")) as conn:
+        _save_screened(conn, "https://example.com/old-best", stack_fit=3.9, posted_at="2026-01-01")
+        _save_screened(conn, "https://example.com/today-ok", stack_fit=2.0, posted_at=today)
+        _save_screened(conn, "https://example.com/unknown-date", stack_fit=3.5)
+
+        with patch("app.notify_telegram.send_message") as mock_send:
+            notify_telegram.send_new_matches(conn, "token", "chat")
+        assert _sent_urls(mock_send) == ["https://example.com/today-ok", "https://example.com/old-best",
+                                         "https://example.com/unknown-date"]
+
+
+@pytest.mark.parametrize("posted_at, expected", [
+    ("2026-12-10", True),                    # LinkedIn/Indeed: date only
+    ("2026-12-10T09:30:00+01:00", True),
+    ("2026-12-09T23:30:00Z", True),          # already Dec 10 at UTC+1
+    ("2026-12-09T22:30:00Z", False),
+    ("2026-12-09", False),
+    (None, False),
+    ("not a date", False),
+])
+def test_is_posted_today_uses_the_local_calendar_day(posted_at, expected):
+    utc_plus_one = timezone(timedelta(hours=1))
+    assert notify_telegram.is_posted_today(posted_at, datetime(2026, 12, 10, 12, tzinfo=utc_plus_one)) is expected
 
 
 def test_overflow_waits_and_fills_free_slots_after_new_jobs(tmp_path):
@@ -164,29 +193,29 @@ def test_errors_never_include_the_bot_token():
 
 def test_same_job_in_several_countries_is_one_message(tmp_path):
     with dedup.connect(str(tmp_path / "test.sqlite3")) as conn:
-        _save_screened(conn, "https://example.com/spain", stack_fit=3.5)
+        _save_screened(conn, "https://example.com/canada", stack_fit=3.5)
         _save_screened(conn, "https://example.com/greece", stack_fit=3.0)
         _save_screened(conn, "https://example.com/other-job", stack_fit=2.0)
-        dedup.save_duplicate_groups(conn, {"https://example.com/spain": "https://example.com/spain",
-                                           "https://example.com/greece": "https://example.com/spain"})
+        dedup.save_duplicate_groups(conn, {"https://example.com/canada": "https://example.com/canada",
+                                           "https://example.com/greece": "https://example.com/canada"})
         conn.execute("UPDATE job_details SET location = 'Greece' WHERE url = 'https://example.com/greece'")
 
         with patch("app.notify_telegram.send_message") as mock_send:
             assert notify_telegram.send_new_matches(conn, "token", "chat") == 2
-        assert _sent_urls(mock_send) == ["https://example.com/spain", "https://example.com/other-job"]
+        assert _sent_urls(mock_send) == ["https://example.com/canada", "https://example.com/other-job"]
         assert "🌍 Also in: Greece" in mock_send.call_args_list[0].args[2]
         assert dedup.get_notification_queue(conn, notify_telegram.MAX_PENDING_DAYS) == []
 
 
 def test_new_country_version_of_a_sent_job_is_not_sent_again(tmp_path):
     with dedup.connect(str(tmp_path / "test.sqlite3")) as conn:
-        _save_screened(conn, "https://example.com/spain")
+        _save_screened(conn, "https://example.com/canada")
         with patch("app.notify_telegram.send_message"):
             notify_telegram.send_new_matches(conn, "token", "chat")
 
         _save_screened(conn, "https://example.com/portugal")
-        dedup.save_duplicate_groups(conn, {"https://example.com/spain": "https://example.com/spain",
-                                           "https://example.com/portugal": "https://example.com/spain"})
+        dedup.save_duplicate_groups(conn, {"https://example.com/canada": "https://example.com/canada",
+                                           "https://example.com/portugal": "https://example.com/canada"})
         with patch("app.notify_telegram.send_message") as mock_send:
             assert notify_telegram.send_new_matches(conn, "token", "chat") == 0
         mock_send.assert_not_called()
