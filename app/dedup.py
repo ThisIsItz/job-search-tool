@@ -326,6 +326,17 @@ def mark_notified(conn, urls: list[str]) -> None:
     conn.executemany("INSERT OR IGNORE INTO notified_jobs (url) VALUES (?)", [(url,) for url in urls])
 
 
+def get_screened_jobs(conn) -> list[dict]:
+    """Every job ai_filter.py has screened, with its stored answers — the
+    input for eval_ai_filter.py."""
+    cur = conn.execute(
+        "SELECT jd.url, jd.company, jd.title, jd.location, jd.posted_at, jd.description, af.answers "
+        "FROM job_details jd JOIN ai_filter af ON jd.url = af.url ORDER BY jd.url"
+    )
+    keys = ["url", "company", "title", "location", "posted_at", "description", "answers"]
+    return [dict(zip(keys, row)) for row in cur.fetchall()]
+
+
 def get_ai_filter_passes(conn) -> list[dict]:
     """Every job that passed both filters, oldest first — the input for
     app/duplicates.py, so a group's id stays the url of its first posting."""
